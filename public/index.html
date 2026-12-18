@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bhagwati Dairy Production</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1f7a45;--sky:#dff1fb;--ink:#163528}*{box-sizing:border-box}body{margin:0;font:17px/1.5 Mukta,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--sky);padding:10px 4%;display:flex;flex-wrap:wrap;gap:12px;align-items:center}header b{margin-right:auto;font-size:22px}header img,header svg{height:34px;vertical-align:middle}a{color:var(--g);text-decoration:none;font-weight:600}
+main{max-width:1000px;margin:auto;padding:16px}.hero{background:var(--sky);text-align:center;padding:40px 16px 70px;border-radius:0 0 50% 50%/0 0 60px 60px}h1{font-size:clamp(28px,6vw,48px);line-height:1.15;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.card{border:2px solid var(--sky);border-radius:16px;padding:14px}.card img{width:100%;height:140px;object-fit:cover;border-radius:10px}
+input,select,textarea,button{font:inherit;padding:9px;border:1px solid #9bb8a8;border-radius:8px;max-width:100%}button{background:var(--g);color:#fff;border:0;cursor:pointer;font-weight:600}
+form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}label{display:flex;flex-direction:column;font-size:14px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px;border-bottom:1px solid var(--sky)}
+footer{text-align:center;padding:24px;background:var(--sky);margin-top:40px}@media print{header,footer,button,form{display:none}}
+</style><body><header></header><main></main><footer></footer>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),rs=n=>'Rs. '+Number(n||0).toFixed(2);
+let S,cart=JSON.parse(localStorage.cart||'{}');
+async function api(a,b={}){const r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const field=(n,l,v='',t='text',x='')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${x}></label>`;
+const form=(act,inner,btn)=>`<form data-act="${act}">${inner}<button>${btn}</button></form>`;
+const table=(h,rows)=>rows.length?`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}`).join('')}${rows.map(r=>'<tr>'+r.map(c=>'<td>'+c).join('')).join('')}</table></div>`:'<p>No records yet.</p>';
+const save=()=>localStorage.cart=JSON.stringify(cart);
+const cards=()=>S.products.length?`<div class="grid">${S.products.map(p=>`<div class="card">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:''}<h3>${esc(p.name)}</h3><p>${rs(p.price)} per ${esc(p.unit)}<br>${p.stock>0?'In stock':'Out of stock'}</p><button data-add="${p.id}" ${p.stock>0?'':'disabled'}>Add to cart</button></div>`).join('')}</div>`:'<p>Products will appear here soon.</p>';
+const items=o=>JSON.parse(o.items).map(i=>`${esc(i.name)} × ${i.qty} ${esc(i.unit)}`).join(', ');
+const book=(l,del)=>table(['Date','Details','Purchase','Paid',''],l.map(e=>[e.date,esc(e.product?`${e.product} × ${e.qty}`:e.note||'Payment'),e.type==='purchase'?rs(e.amount):'',e.type==='payment'?rs(e.amount):'',del&&!e.order_id?`<button data-del="${e.id}">Delete</button>`:'']));
+const views={
+home:()=>`<div class="hero"><h1>Welcome to ${esc(S.settings.name)}</h1><p>${esc(S.settings.tagline)}</p><a href="#products">Shop fresh dairy</a></div><h2>Today’s products</h2>${cards()}`,
+products:()=>'<h2>Products</h2>'+cards(),
+about:()=>`<h2>About us</h2><p>${esc(S.settings.about)}</p>`,
+contact:()=>`<h2>Contact us</h2><p>${esc(S.settings.address)}<br>${esc(S.settings.phone)}</p>`,
+login:()=>'<h2>Log in</h2>'+form('login',field('phone','Mobile number')+field('password','Password','','password'),'Log in'),
+register:()=>'<h2>Register</h2>'+form('register',field('name','Full name')+field('phone','Mobile number')+field('address','Address')+field('password','Password (8+ characters)','','password'),'Create account'),
+cart(){const l=S.products.filter(p=>cart[p.id]);return '<h2>Shopping cart</h2>'+table(['Product','Quantity','Amount'],l.map(p=>[esc(p.name),`<input type="number" min="0" step="0.5" value="${cart[p.id]}" data-qty="${p.id}" aria-label="Quantity">`,rs(cart[p.id]*p.price)]))+`<h3>Total ${rs(l.reduce((s,p)=>s+cart[p.id]*p.price,0))}</h3>`+(!l.length?'':!S.user?'<a href="#login">Log in to order</a>':form('order',field('address','Delivery address',S.user.address)+`<label>Payment<select name="payment"><option value="cod">Cash on delivery</option>${S.user.khata_ok?'<option value="khata">Add to my Khata</option>':''}</select></label>`,'Place order'))},
+async account(){if(!S.user)return views.login();const d=await api('account');return `<h2>${esc(S.user.name)}</h2><h3>Khata balance due: ${rs(d.balance)}</h3>${book(d.ledger)}<h3>My orders</h3>${table(['No.','Date','Items','Total','Status',''],d.orders.map(o=>[o.id,o.date,items(o),rs(o.total),o.status,`<button data-bill="${o.id}">Invoice</button>`]))}<button data-out>Log out</button>`},
+async admin(){const d=await api('dashboard'),P=(await api('allProducts')).products,s=S.settings;
+const prod=p=>form('saveProduct',`<input type="hidden" name="id" value="${p.id||''}">`+field('name','Name',p.name)+field('unit','Unit (litre, kg)',p.unit)+field('price','Price',p.price,'number','step="0.01"')+field('stock','Stock',p.stock??0,'number','step="0.01"')+field('image','Photo link',p.image)+`<label>Show in shop<input type="checkbox" name="active" ${p.active===0?'':'checked'}></label>`,p.id?'Save':'Add product');
+const who=`<label>Customer<select name="user_id">${d.customers.map(c=>`<option value="${c.id}">${esc(c.name)} (${esc(c.phone)})</option>`).join('')}</select></label>`;
+return `<h2>Owner dashboard: ${esc(s.name)}</h2><h3>Monthly report</h3>${table(['Month','Sales','Khata payments received'],d.months.map(m=>[m.m,rs(m.sales),rs(m.received)]))}
+<h3>Daily purchase entry</h3>${form('entry',who+`<label>Product<select name="product_id">${P.filter(p=>p.active).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>`+field('qty','Quantity','','number','step="0.01"')+field('date','Date (today if empty)','','date'),'Add to Khata')}
+<h3>Record a payment</h3>${form('entry','<input type="hidden" name="type" value="payment">'+who+field('amount','Amount','','number','step="0.01"')+field('note','Note'),'Save payment')}
+<h3>Customers</h3>${table(['Name','Phone','Due','Khata',''],d.customers.map(c=>[esc(c.name),esc(c.phone),rs(c.balance),`<button data-allow="${c.id}" data-ok="${c.khata_ok?'':1}">${c.khata_ok?'Turn off':'Turn on'}</button>`,`<button data-book="${c.id}">Open Khata</button>`]))}<div id="book"></div>
+<h3>Orders</h3>${table(['No.','Customer','Items and address','Total','Status'],d.orders.map(o=>[o.id,esc(o.customer)+'<br>'+esc(o.phone),items(o)+'<br>'+esc(o.address),rs(o.total)+' '+o.payment,o.status==='Cancelled'?o.status:`<select data-status="${o.id}">${['Pending','Delivered','Cancelled'].map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select>`]))}
+<h3>Products and stock</h3>${prod({})}${P.map(prod).join('<hr>')}
+<h3>Business details</h3>${form('saveSettings',['name','tagline','address','phone','about','logo'].map(k=>field(k,k==='logo'?'Logo image link':k,s[k])).join(''),'Save details')}`}
+};
+async function draw(){S=await api('boot');const s=S.settings,v=location.hash.slice(1)||'home';
+const logo=s.logo?`<img src="${esc(s.logo)}" alt="">`:'<svg viewBox="0 0 32 32"><path d="M16 2C11 10 6 15 6 21a10 10 0 0020 0C26 15 21 10 16 2z" fill="#1f7a45"/><path d="M11 21q1 5 6 6" stroke="#fff" stroke-width="2.5" fill="none"/></svg>';
+$('header').innerHTML=`<b>${logo} ${esc(s.name)}</b>`+[['home','Home'],['products','Products'],['about','About Us'],['contact','Contact Us'],...(S.user?[['account','My Account']]:[['login','Login'],['register','Register']]),['cart',`Cart (${Object.keys(cart).length})`],...(S.user?.role==='admin'?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('');
+$('footer').textContent=`${s.name}. ${s.tagline}`;
+$('main').innerHTML=await (views[v]||views.home)()}
+const act=async f=>{try{await f()}catch(e){alert(e.message)}};
+onsubmit=e=>{e.preventDefault();const f=e.target,a=f.dataset.act,b=Object.fromEntries(new FormData(f));act(async()=>{if(a==='order')b.items=Object.entries(cart).map(([id,qty])=>({id:+id,qty}));if(a==='saveProduct')b.active=!!b.active;const r=await api(a,b);if(a==='order'){cart={};save();alert('Order #'+r.id+' placed');location.hash='account'}else if(a==='login'||a==='register')location.hash='account';else alert('Saved');await draw()})};
+onclick=e=>{const d=e.target.dataset;act(async()=>{
+if(d.add){cart[d.add]=(cart[d.add]||0)+1;save();await draw()}
+if('out' in d){await api('logout');location.hash='home';await draw()}
+if(d.allow){await api('allowKhata',{id:d.allow,ok:!!d.ok});await draw()}
+if(d.book){const k=await api('khata',{id:d.book});$('#book').innerHTML=`<h3>Balance due: ${rs(k.balance)}</h3>${book(k.ledger,true)}<button onclick="print()">Print statement</button>`}
+if(d.del&&confirm('Delete this entry?')){await api('removeEntry',{id:d.del});await draw()}
+if(d.bill){const o=(await api('account')).orders.find(o=>o.id==d.bill);$('main').innerHTML=`<h2>${esc(S.settings.name)}</h2><p>${esc(S.settings.address)} ${esc(S.settings.phone)}</p><h3>Invoice #${o.id}, ${o.date}</h3><p>${esc(S.user.name)}, ${esc(o.address)}</p>${table(['Item','Qty','Rate','Amount'],JSON.parse(o.items).map(i=>[esc(i.name),i.qty,rs(i.price),rs(i.qty*i.price)]))}<h3>Total ${rs(o.total)} (${o.status})</h3><button onclick="print()">Print</button>`}})};
+onchange=e=>{const d=e.target.dataset,v=e.target.value;act(async()=>{if(d.qty){+v>0?cart[d.qty]=+v:delete cart[d.qty];save();await draw()}if(d.status){await api('status',{id:d.status,status:v});await draw()}})};
+onhashchange=()=>act(draw);act(draw);
+</script></body></html>
